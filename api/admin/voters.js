@@ -12,26 +12,41 @@ export default async function handler(req, res) {
     const supabase = getAdminSupabase();
 
     if (req.method === "GET") {
-      const [participantsQuery, votesQuery, optionsQuery] = await Promise.all([
-        supabase.from("poll_participants")
+      const participants = [];
+      const voteRows = [];
+      const pageSize = 1000;
+
+      for (let offset = 0; ; offset += pageSize) {
+        const query = await supabase.from("poll_participants")
           .select("id,full_name,email,is_verified,created_at")
-          .order("created_at", { ascending: false }),
-        supabase.from("votes").select("participant_id,option_id"),
-        supabase.from("poll_options").select("id,label")
-      ]);
-      if (participantsQuery.error) throw participantsQuery.error;
-      if (votesQuery.error) throw votesQuery.error;
+          .order("created_at", { ascending: false })
+          .range(offset, offset + pageSize - 1);
+        if (query.error) throw query.error;
+        participants.push(...(query.data || []));
+        if (!query.data || query.data.length < pageSize) break;
+      }
+
+      for (let offset = 0; ; offset += pageSize) {
+        const query = await supabase.from("votes")
+          .select("participant_id,option_id")
+          .range(offset, offset + pageSize - 1);
+        if (query.error) throw query.error;
+        voteRows.push(...(query.data || []));
+        if (!query.data || query.data.length < pageSize) break;
+      }
+
+      const optionsQuery = await supabase.from("poll_options").select("id,label");
       if (optionsQuery.error) throw optionsQuery.error;
 
       const optionLabels = new Map((optionsQuery.data || []).map(option => [option.id, option.label]));
       const votesByParticipant = new Map();
-      for (const vote of votesQuery.data || []) {
+      for (const vote of voteRows) {
         const list = votesByParticipant.get(vote.participant_id) || [];
         const label = optionLabels.get(vote.option_id);
         if (label) list.push(label);
         votesByParticipant.set(vote.participant_id, list);
       }
-      const voters = (participantsQuery.data || []).map(participant => ({
+      const voters = participants.map(participant => ({
         ...participant,
         options: votesByParticipant.get(participant.id) || []
       }));
