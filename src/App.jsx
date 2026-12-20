@@ -258,7 +258,7 @@ export default function App() {
         {isAdminEmail
           ? <p className="intro">Enter the admin password to access voter verification and poll results.</p>
           : <div className="contest-copy">
-              <h2>Who has the best Christmas outfit?</h2>
+              <h2>Who has the best Christmas outfit among the Pet Photo Contest entries?</h2>
               <p>Vote for your top 5 favorite Christmas pet photos and costumes!</p>
             </div>}
         <form className="simple-form" onSubmit={handleDetailsSubmit}>
