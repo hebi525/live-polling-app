@@ -1,7 +1,7 @@
 import {
   ADMIN_EMAIL, checkAdminCredentials, createSessionToken, isSameOrigin,
   sendJson, setAdminCookie
-} from "../_admin.js";
+} from "../../lib/admin.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return sendJson(res, 405, { error: "Method not allowed." });
