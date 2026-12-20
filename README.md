@@ -1,39 +1,57 @@
-# Live Poll — React + Supabase
+# Live Poll — React, Supabase, and Vercel
 
-A responsive single-poll app with seven placeholder options, required participant details, exactly five distinct selections per participant, one submission per normalized email address, and live result updates.
+## Participant flow
 
-## Database
+- Participants enter a name and email, then select exactly five different active options.
+- Submitting again with the same email replaces the previous five choices rather than creating another voter.
+- Public participants see only a thank-you confirmation; results and voter identities are not publicly exposed.
+- Existing participants keep their manual verification status when they edit their selections.
 
-Run `supabase/schema.sql` in the Supabase SQL Editor. It creates the poll tables, seven placeholder options, results view, and validated submission function.
+## Admin account
 
-## Environment variables
+The admin email is `geaferedf@codev.com`. Entering this email in the participant email field reveals the password field and switches the form to admin sign-in.
 
-Set these in Vercel (and in `.env.local` for local development):
+The password is deliberately read from the private Vercel environment variable `ADMIN_PASSWORD`; it is not stored in source code. Set it to `1234` as the temporary password requested. Set `ADMIN_SESSION_SECRET` to a separate random secret (for example, generate one with `openssl rand -hex 32`). Admin sessions use an HTTP-only, signed, eight-hour cookie.
 
+The admin console provides:
+- Results calculated only from verified voters.
+- A list of submitted voter names, email addresses, and selected options.
+- Manual Verify / Unverify controls.
+- A Remove action that deletes the participant and cascades deletion of their votes.
+
+The voter list and results are served only through authenticated Vercel API routes using a server-side Supabase service-role key.
+
+## Required Vercel environment variables
+
+Keep the existing public frontend variables:
 - `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY` (Supabase publishable/anon key; never use a service-role or secret key in the browser)
+- `VITE_SUPABASE_ANON_KEY`
 
-## Routes
+Add these server-only variables (do not prefix them with `VITE_`):
+- `SUPABASE_SERVICE_ROLE_KEY` — Supabase service-role/secret key. This is used only by Vercel server functions and must never be exposed to the browser.
+- `ADMIN_PASSWORD` — set to `1234` temporarily, as requested.
+- `ADMIN_SESSION_SECRET` — a strong random secret, separate from the admin password.
 
-- `/` — participant details and voting flow.
-- `/results` — public live results; no participant details or vote required.
+The admin email is fixed in the application as `geaferedf@codev.com`.
 
-Vercel serves the same single-page application for both URLs through `vercel.json`.
+## Supabase setup
 
-## Voting rules
+For an existing project, run `supabase/migrations/20261221_editable_votes_admin_verification.sql` once in the Supabase SQL Editor.
 
-- Name and email are required before voting.
-- Exactly five distinct active options are required.
-- The database function validates the count, distinctness, and active option IDs.
-- A unique index on `lower(email)` prevents duplicate submissions across email casing.
-- Participant names and email addresses are not publicly readable.
-- Results refresh through Supabase Realtime when vote rows are inserted.
-- Percentages show the share of participants who selected each option. Because each participant selects five options, percentages across all options may add up to more than 100%.
+This migration:
+- Adds `is_verified` to participants (existing voters become unverified until manually checked).
+- Changes the submission function to update the existing participant and replace their previous selections.
+- Changes the results view to count only verified voters.
+- Revokes public read access to individual votes and aggregate results.
+- Grants the Vercel service role the server-side access needed by the protected admin API.
 
-## Database update note
+For a fresh project, run `supabase/schema.sql` instead of the migration.
 
-If you previously ran the original SQL schema, run `supabase/migrations/20261221_fix_email_validation.sql` once in Supabase SQL Editor. It fixes case-insensitive email validation in the submission function and does not delete or modify existing poll records.
+## Voting rules and security notes
 
-## Security note
-
-Email uniqueness is not identity verification: someone can still submit using another email address. For stronger assurance, add email OTP verification and abuse controls before using this poll for a high-stakes decision.
+- Exactly five distinct active options are required by both the browser and database.
+- Email addresses are normalized to lowercase and unique.
+- Public users can read active option labels and submit through the validation function, but cannot read vote rows, results, or voter identity records.
+- Removing a voter deletes that participant and their votes. This action cannot be undone.
+- Verification changes update the results automatically; the admin dashboard also refreshes every 15 seconds.
+- The temporary password `1234` is weak. Change it before using the site publicly, and rotate the session secret if it may have been exposed.
