@@ -11,7 +11,7 @@
 
 The admin email is `geaferedf@codev.com`. Entering this email in the participant email field reveals the password field and switches the form to admin sign-in.
 
-The password is deliberately read from the private Vercel environment variable `ADMIN_PASSWORD`; it is not stored in source code. Set it to `1234` as the temporary password requested. Set `ADMIN_SESSION_SECRET` to a separate random secret (for example, generate one with `openssl rand -hex 32`). Admin sessions use an HTTP-only, signed, eight-hour cookie.
+The password is deliberately read from the private Vercel environment variable `ADMIN_PASSWORD`; it is not stored in source code. Set the temporary password privately in Vercel; do not store it in source control. Set `ADMIN_SESSION_SECRET` to a separate random secret (for example, generate one with `openssl rand -hex 32`). Admin sessions use an HTTP-only, signed, eight-hour cookie.
 
 The admin console provides:
 - Results calculated only from verified voters.
@@ -54,4 +54,4 @@ For a fresh project, run `supabase/schema.sql` instead of the migration.
 - Public users can read active option labels and submit through the validation function, but cannot read vote rows, results, or voter identity records.
 - Removing a voter deletes that participant and their votes. This action cannot be undone.
 - Verification changes update the results automatically; the admin dashboard also refreshes every 15 seconds.
-- The temporary password is intentionally temporary and should be changed before using the site publicly. Change it before using the site publicly, and rotate the session secret if it may have been exposed.
+- The temporary password is weak and should be changed before using the site publicly. Rotate the session secret if it may have been exposed.
