@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, Vote } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { isConfigured, supabase } from "./supabase";
 
 const REQUIRED = 5;
@@ -239,7 +239,7 @@ export default function App() {
 
   return <main className="app-shell">
     <header className="site-header">
-      <div className="brand"><span className="brand-mark"><Vote size={17} /></span><span>CODEV PET PHOTO CONTEST</span></div>
+      <div className="brand brand-logo"><img src="/codev-logo.webp" alt="CoDev" /></div>
       {page === "admin" && <button className="header-link" onClick={logoutAdmin}><LogOut size={15} /> Sign out</button>}
     </header>
 
@@ -353,7 +353,7 @@ export default function App() {
 
 function SetupScreen() {
   return <main className="setup-shell"><section className="setup-card">
-    <div className="brand"><span className="brand-mark"><Vote size={17} /></span><span>CODEV PET PHOTO CONTEST</span></div>
+    <div className="brand brand-logo"><img src="/codev-logo.webp" alt="CoDev" /></div>
     <p className="eyebrow">SETUP REQUIRED</p><h1>Connect your poll database</h1>
     <p className="intro">Add your Supabase project URL and publishable key to the Vercel environment variables, then redeploy.</p>
   </section></main>;
