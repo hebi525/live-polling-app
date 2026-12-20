@@ -47,6 +47,12 @@ This migration:
 
 For a fresh project, run `supabase/schema.sql` instead of the migration.
 
+## Contest banner image
+
+The participant pages display a responsive 3:1 Christmas banner at the top and expect the image at `public/contest-banner.webp`.
+
+Upload the optimized WebP banner from the conversation to that exact path in the GitHub repository. The admin console intentionally does not display the banner. Once the file is added, Vercel will redeploy and the banner will appear on desktop and mobile.
+
 ## CoDev Pet Photo Contest entries
 
 The seven options are ordered as follows:
