@@ -20,11 +20,27 @@ export default function App() {
   const [adminResults, setAdminResults] = useState([]);
   const [voters, setVoters] = useState([]);
   const [verifiedCount, setVerifiedCount] = useState(0);
+  const [votingOpen, setVotingOpen] = useState(null);
+  const [votingBusy, setVotingBusy] = useState(false);
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminError, setAdminError] = useState("");
   const [rowBusy, setRowBusy] = useState("");
 
   const isAdminEmail = email.trim().toLowerCase() === ADMIN_EMAIL;
+
+  const loadPublicVotingStatus = useCallback(async () => {
+    if (!supabase) return;
+    const { data, error: statusError } = await supabase
+      .from("poll_settings")
+      .select("voting_open")
+      .eq("id", 1)
+      .maybeSingle();
+    if (statusError || !data) {
+      setVotingOpen(null);
+      return;
+    }
+    setVotingOpen(Boolean(data.voting_open));
+  }, []);
   const selectedCount = selected.length;
   const sortedAdminResults = [...adminResults].sort((a, b) => {
     const difference = Number(b.vote_count || 0) - Number(a.vote_count || 0);
@@ -51,6 +67,7 @@ export default function App() {
       if (!active) return;
       if (optionError) setError(optionError.message);
       else setOptions(data || []);
+      await loadPublicVotingStatus();
       setLoading(false);
 
       try {
@@ -62,28 +79,39 @@ export default function App() {
     }
     initialize();
     return () => { active = false; };
-  }, []);
+  }, [loadPublicVotingStatus]);
+
+  useEffect(() => {
+    if (page === "admin" || !isConfigured) return;
+    loadPublicVotingStatus();
+    const interval = window.setInterval(loadPublicVotingStatus, 10000);
+    return () => window.clearInterval(interval);
+  }, [page, loadPublicVotingStatus]);
 
   const loadAdminData = useCallback(async () => {
     setAdminLoading(true);
     setAdminError("");
     try {
-      const [resultsResponse, votersResponse] = await Promise.all([
+      const [resultsResponse, votersResponse, votingResponse] = await Promise.all([
         fetch("/api/admin/results", { credentials: "same-origin", cache: "no-store" }),
-        fetch("/api/admin/voters", { credentials: "same-origin", cache: "no-store" })
+        fetch("/api/admin/voters", { credentials: "same-origin", cache: "no-store" }),
+        fetch("/api/admin/voting", { credentials: "same-origin", cache: "no-store" })
       ]);
-      if (resultsResponse.status === 401 || votersResponse.status === 401) {
+      if (resultsResponse.status === 401 || votersResponse.status === 401 || votingResponse.status === 401) {
         setPage("details");
         setAdminError("Your admin session has expired. Please sign in again.");
         return;
       }
       const resultsData = await resultsResponse.json();
       const votersData = await votersResponse.json();
+      const votingData = await votingResponse.json();
       if (!resultsResponse.ok) throw new Error(resultsData.error || "Could not load poll results.");
       if (!votersResponse.ok) throw new Error(votersData.error || "Could not load voters.");
+      if (!votingResponse.ok) throw new Error(votingData.error || "Could not load voting status.");
       setAdminResults(resultsData.results || []);
       setVerifiedCount(resultsData.verifiedVoters || 0);
       setVoters(votersData.voters || []);
+      setVotingOpen(Boolean(votingData.voting_open));
     } catch (loadError) {
       setAdminError(loadError.message || "Could not load admin data.");
     } finally {
@@ -97,6 +125,27 @@ export default function App() {
     const interval = window.setInterval(loadAdminData, 15000);
     return () => window.clearInterval(interval);
   }, [page, loadAdminData]);
+
+  async function setVotingLock(nextOpen) {
+    setVotingBusy(true);
+    setAdminError("");
+    try {
+      const response = await fetch("/api/admin/voting", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ voting_open: nextOpen })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update voting status.");
+      setVotingOpen(Boolean(data.voting_open));
+      await loadAdminData();
+    } catch (lockError) {
+      setAdminError(lockError.message || "Could not update voting status.");
+    } finally {
+      setVotingBusy(false);
+    }
+  }
 
   function goBackToDetails() {
     setError("");
@@ -154,6 +203,10 @@ export default function App() {
 
   async function submitVote() {
     setError("");
+    if (votingOpen !== true) {
+      setError(votingOpen === false ? "Voting is currently closed." : "Voting status is unavailable. Please contact the organizer.");
+      return;
+    }
     if (selected.length !== REQUIRED) {
       setError("Please select exactly five options.");
       return;
@@ -261,12 +314,14 @@ export default function App() {
               <h2>Who has the best Christmas outfit among the Pet Photo Contest entries?</h2>
               <p>Vote for your top 5 favorite Christmas pet photos and costumes!</p>
             </div>}
+        {!isAdminEmail && votingOpen === false && <div className="voting-closed-message" role="status"><strong>Voting is closed.</strong><span>Thank you for your interest in the CoDev Pet Photo Contest.</span></div>}
+        {!isAdminEmail && votingOpen === null && <div className="voting-closed-message" role="alert"><strong>Voting is temporarily unavailable.</strong><span>Please try again later or contact the contest organizer.</span></div>}
         <form className="simple-form" onSubmit={handleDetailsSubmit}>
           {!isAdminEmail && <label>Full name<input value={name} onChange={event => setName(event.target.value)} placeholder="Your full name" autoComplete="name" required /></label>}
           <label>Email address<input value={email} onChange={event => handleEmailChange(event.target.value)} placeholder="you@example.com" type="email" autoComplete="email" required /></label>
           {isAdminEmail && <label>Admin password<input value={password} onChange={event => setPassword(event.target.value)} placeholder="Enter admin password" type="password" autoComplete="current-password" required /></label>}
           {error && <p className="error-message">{error}</p>}
-          <button className="primary-button" type="submit" disabled={submitting}>
+          <button className="primary-button" type="submit" disabled={submitting || (!isAdminEmail && votingOpen !== true)}>
             {submitting ? <><LoaderCircle size={17} className="spin" /> Please wait…</> : isAdminEmail ? <>Sign in <ShieldCheck size={17} /></> : <>Continue <ArrowRight size={17} /></>}
           </button>
           {!isAdminEmail && <p className="fine-print">Already responded? Enter the same email address again to replace your previous five selections. Only your latest choices will count.</p>}
@@ -284,8 +339,10 @@ export default function App() {
             <span className="option-check">{selected.includes(option.id) && <Check size={16} />}</span>
           </button>)}
         </div>
+        {votingOpen === false && <div className="voting-closed-message" role="status"><strong>Voting has been closed by the administrator.</strong><span>Your selections cannot be submitted while voting is closed.</span></div>}
+        {votingOpen === null && <div className="voting-closed-message" role="alert"><strong>Unable to confirm voting status.</strong><span>Please return to the welcome page and try again.</span></div>}
         {error && <p className="error-message">{error}</p>}
-        <button className="primary-button" onClick={submitVote} disabled={submitting || selectedCount !== REQUIRED}>
+        <button className="primary-button" onClick={submitVote} disabled={submitting || selectedCount !== REQUIRED || votingOpen !== true}>
           {submitting ? <><LoaderCircle className="spin" size={17} /> Submitting…</> : <>Submit response <ArrowRight size={17} /></>}
         </button>
         <p className="fine-print">Exactly five different options are required. Your email can be used again to update your response.</p>
@@ -303,6 +360,20 @@ export default function App() {
         <div className="admin-title-row">
           <div><p className="eyebrow">ADMIN CONSOLE</p><h1>Poll administration</h1><p className="intro">Only verified voters are included in the results below.</p></div>
           <button className="refresh-button" onClick={loadAdminData} disabled={adminLoading} aria-label="Refresh admin data"><RefreshCw size={16} className={adminLoading ? "spin" : ""} /></button>
+        </div>
+        <div className={`voting-control ${votingOpen ? "is-open" : "is-closed"}`}>
+          <div className="voting-control-copy">
+            <span className="voting-control-label">VOTING STATUS</span>
+            <strong>{votingOpen === true ? "Voting is open" : votingOpen === false ? "Voting is locked" : "Status unavailable"}</strong>
+            <span>{votingOpen === true ? "Participants can submit or update their responses." : votingOpen === false ? "Participants cannot submit or update responses." : "Unable to read current voting status."}</span>
+          </div>
+          <button
+            className={`voting-toggle-button ${votingOpen ? "lock-button" : "unlock-button"}`}
+            onClick={() => setVotingLock(!votingOpen)}
+            disabled={votingBusy || votingOpen === null}
+          >
+            {votingBusy ? <><LoaderCircle size={15} className="spin" /> Updating…</> : votingOpen ? "Lock voting" : "Reopen voting"}
+          </button>
         </div>
         <div className="admin-tabs">
           <button className={adminTab === "results" ? "active" : ""} onClick={() => setAdminTab("results")}>Results</button>
