@@ -243,6 +243,14 @@ export default function App() {
       {page === "admin" && <button className="header-link" onClick={logoutAdmin}><LogOut size={15} /> Sign out</button>}
     </header>
 
+    <section className="contest-banner" aria-label="CoDev Pet Photo Contest Christmas banner">
+      <img
+        src="/contest-banner.webp"
+        alt="Pet Lovers Club Pet Photo Contest — Have a Furry Christmas and a Happy New Year"
+        fetchPriority="high"
+      />
+    </section>
+
     <div className="main-content">
       {page === "details" && <section className="step-page narrow">
         <p className="eyebrow">{isAdminEmail ? "ADMIN ACCESS" : "DECEMBER 20–23, 2026"}</p>
