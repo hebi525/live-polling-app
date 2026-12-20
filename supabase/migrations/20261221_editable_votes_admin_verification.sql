@@ -32,7 +32,7 @@ security definer
 set search_path = public
 as $$
 declare
-  participant_id uuid;
+  v_participant_id uuid;
   normalized_email text;
   distinct_count integer;
   valid_count integer;
@@ -68,13 +68,13 @@ begin
   on conflict ((lower(email))
   ) do update
     set full_name = excluded.full_name
-  returning id into participant_id;
+  returning id into v_participant_id;
 
   delete from public.votes
-  where votes.participant_id = submit_poll_vote.participant_id;
+  where votes.participant_id = v_participant_id;
 
   insert into public.votes(participant_id, option_id)
-  select participant_id, x
+  select v_participant_id, x
   from unnest(selected_option_ids) as x;
 end;
 $$;
@@ -85,7 +85,7 @@ alter table public.votes enable row level security;
 
 drop policy if exists "Anyone can read vote counts source rows" on public.votes;
 
-revoke all on public.poll_participants from anon, authenticated;
+revoke all on public.poll_participants from public, anon, authenticated;
 revoke all on public.votes from anon, authenticated;
 revoke all on public.poll_results from anon, authenticated;
 revoke all on public.poll_options from anon, authenticated;
