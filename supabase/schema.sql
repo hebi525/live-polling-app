@@ -68,7 +68,7 @@ begin
     raise exception 'Please enter your name.';
   end if;
   normalized_email := lower(trim(coalesce(voter_email, '')));
-  if normalized_email !~ '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$' then
+  if normalized_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$' then
     raise exception 'Please enter a valid email address.';
   end if;
   if coalesce(array_length(selected_option_ids, 1), 0) <> 5 then
