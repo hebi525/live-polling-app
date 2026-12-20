@@ -255,7 +255,7 @@ export default function App() {
         <p className="eyebrow">YOUR RESPONSE</p>
         <div className="heading-row"><div><h1>Select your options</h1><p className="intro">Choose exactly five options. Submitting again with this email will replace your previous choices.</p></div><span className="selection-count">{selectedCount} / {REQUIRED}</span></div>
         <div className="option-list">
-          {options.map((option, index) => <button type="button" key={option.id} className={\`option-row \${selected.includes(option.id) ? "is-selected" : ""}\`} onClick={() => toggleOption(option.id)}>
+          {options.map((option, index) => <button type="button" key={option.id} className={`option-row ${selected.includes(option.id) ? "is-selected" : ""}`} onClick={() => toggleOption(option.id)}>
             <span className="option-index">{String(index + 1).padStart(2, "0")}</span>
             <span className="option-name">{option.label}</span>
             <span className="option-check">{selected.includes(option.id) && <Check size={16} />}</span>
@@ -290,7 +290,7 @@ export default function App() {
           <div className="admin-summary"><strong>{verifiedCount}</strong><span>verified {verifiedCount === 1 ? "voter" : "voters"} included in results</span></div>
           {adminResults.map(item => <div className="result-item" key={item.option_id}>
             <div className="result-topline"><span>{item.label}</span><strong>{item.percent}%</strong></div>
-            <div className="progress-track"><div className="progress-fill" style={{ width: \`\${Math.min(item.percent, 100)}%\` }} /></div>
+            <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.min(item.percent, 100)}%` }} /></div>
             <p className="result-count">{item.vote_count} {item.vote_count === 1 ? "vote" : "votes"}</p>
           </div>)}
           <p className="fine-print admin-note">Results recalculate automatically after verification changes or removals. This screen refreshes every 15 seconds.</p>
