@@ -10,7 +10,6 @@ export default function App() {
   const [options, setOptions] = useState([]);
   const [results, setResults] = useState([]);
   const [voterCount, setVoterCount] = useState(0);
-  const [totalSelections, setTotalSelections] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [selected, setSelected] = useState([]);
@@ -31,7 +30,6 @@ export default function App() {
       setOptions(optionData || []);
       setResults(resultData || []);
       setVoterCount(new Set((voteData || []).map(v => v.participant_id)).size);
-      setTotalSelections((voteData || []).length);
     }
     setLoading(false);
   }, []);
@@ -149,7 +147,7 @@ export default function App() {
         <div className="results-list">
           {orderedResults.map((item, index) => {
             const count = Number(item.vote_count || 0);
-            const percent = totalSelections ? Math.round(count / totalSelections * 100) : 0;
+            const percent = voterCount ? Math.round(count / voterCount * 100) : 0;
             return <div className="result-item" key={item.option_id}>
               <div className="result-topline"><span>{item.label}</span><strong>{percent}%</strong></div>
               <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.min(percent, 100)}%` }} /></div>
@@ -157,7 +155,7 @@ export default function App() {
             </div>;
           })}
         </div>
-        <p className="fine-print results-note">Percentages show each option's share of all selections. Results update automatically.</p>
+        <p className="fine-print results-note">Percentages show the share of participants who selected each option. Results update automatically.</p>
       </section>}
     </div>
     <footer className="footer">LIVE POLL</footer>
