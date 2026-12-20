@@ -32,14 +32,15 @@ create table if not exists public.votes (
 );
 
 insert into public.poll_options (label, position) values
-  ('Placeholder Option 1', 1),
-  ('Placeholder Option 2', 2),
-  ('Placeholder Option 3', 3),
-  ('Placeholder Option 4', 4),
-  ('Placeholder Option 5', 5),
-  ('Placeholder Option 6', 6),
-  ('Placeholder Option 7', 7)
-on conflict (position) do nothing;
+  ('Makati — Jeffrey Garcia — Hepy and Yuna', 1),
+  ('Cebu — AJ Estrada — Star', 2),
+  ('Bacolod — Petty Mae Roldan — Oreo', 3),
+  ('Cebu — Richie Lubon — Goldin', 4),
+  ('Makati — Jona Locsin — Kisses and Keesha', 5),
+  ('Cebu — Geaf Fernandez — Ringgai', 6),
+  ('Cebu — Ivy Briones — Puchin', 7)
+on conflict (position) do update
+  set label = excluded.label;
 
 create or replace view public.poll_results as
 select
