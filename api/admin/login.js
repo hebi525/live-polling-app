@@ -11,6 +11,10 @@ export default async function handler(req, res) {
   if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET) {
     return sendJson(res, 503, { error: "Admin login is not configured in Vercel yet." });
   }
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      !(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL)) {
+    return sendJson(res, 503, { error: "Admin database access is not configured in Vercel yet." });
+  }
   if (!checkAdminCredentials(email, password)) {
     return sendJson(res, 401, { error: "Haha! Nice try!" });
   }
