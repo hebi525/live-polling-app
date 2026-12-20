@@ -1,4 +1,4 @@
-import { clearAdminCookie, isSameOrigin, sendJson } from "../_admin.js";
+import { clearAdminCookie, isSameOrigin, sendJson } from "../../lib/admin.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return sendJson(res, 405, { error: "Method not allowed." });
