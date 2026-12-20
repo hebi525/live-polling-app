@@ -1,49 +1,39 @@
 # Live Poll — React + Supabase
 
-A responsive single-poll application with seven placeholder options, required name/email fields, exactly five selections per participant, one submission per normalized email address, and live result updates.
+A responsive single-poll app with seven placeholder options, required participant details, exactly five distinct selections per participant, one submission per normalized email address, and live result updates.
 
-## 1. Create the database
+## Database
 
-1. Create a project at https://supabase.com.
-2. Open **SQL Editor** in the Supabase dashboard.
-3. Run the complete contents of `supabase/schema.sql`.
-4. In **Project Settings → API**, copy the Project URL and `anon` / publishable key.
+Run `supabase/schema.sql` in the Supabase SQL Editor. It creates the poll tables, seven placeholder options, results view, and validated submission function.
 
-The SQL creates seven options named `Placeholder Option 1` through `Placeholder Option 7`.
+## Environment variables
 
-## 2. Configure locally
+Set these in Vercel (and in `.env.local` for local development):
 
-```bash
-cp .env.example .env.local
-```
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY` (Supabase publishable/anon key; never use a service-role or secret key in the browser)
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`, then:
+## Routes
 
-```bash
-npm install
-npm run dev
-```
+- `/` — participant details and voting flow.
+- `/results` — public live results; no participant details or vote required.
 
-## 3. Deploy to Vercel
-
-1. Push this folder to a GitHub repository.
-2. Import the repository at https://vercel.com.
-3. Add the same two environment variables in Vercel project settings.
-4. Deploy. Vercel will detect Vite automatically.
+Vercel serves the same single-page application for both URLs through `vercel.json`.
 
 ## Voting rules
 
-- Name and email are required.
+- Name and email are required before voting.
 - Exactly five distinct active options are required.
-- The database RPC validates the selection count and option validity.
-- A unique index on `lower(email)` prevents repeat submissions with different email casing.
+- The database function validates the count, distinctness, and active option IDs.
+- A unique index on `lower(email)` prevents duplicate submissions across email casing.
 - Participant names and email addresses are not publicly readable.
-- Results update through Supabase Realtime when vote rows are inserted.
+- Results refresh through Supabase Realtime when vote rows are inserted.
+- Percentages show each option's share of all selections. With five choices per participant, the option percentages sum to 100%.
 
-## Important production notes
+## Database update note
 
-This is a deployable starter, not a live hosted URL yet. It needs your Supabase project credentials and a Vercel deployment.
+If you previously ran the original SQL schema, run `supabase/migrations/20261221_fix_email_validation.sql` once in Supabase SQL Editor. It fixes case-insensitive email validation in the submission function and does not delete or modify existing poll records.
 
-Email uniqueness is not the same as verified identity: a person can still submit again with a different email address. If you need stronger identity assurance, add email OTP / magic-link verification before accepting a vote. For a high-stakes or sensitive poll, add rate limiting, abuse monitoring, and an admin authentication area before public launch.
+## Security note
 
-The initial version intentionally provides one poll with seven placeholder options. Replace the labels in the `poll_options` table (or update them in Supabase SQL Editor) before sharing the public URL.
+Email uniqueness is not identity verification: someone can still submit using another email address. For stronger assurance, add email OTP verification and abuse controls before using this poll for a high-stakes decision.
