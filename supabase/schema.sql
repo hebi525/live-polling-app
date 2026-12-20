@@ -87,7 +87,8 @@ declare
 begin
   select voting_open into v_voting_open
   from public.poll_settings
-  where id = 1;
+  where id = 1
+  for share;
 
   if coalesce(v_voting_open, false) = false then
     raise exception 'Voting is currently closed.';
