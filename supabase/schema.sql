@@ -134,9 +134,9 @@ create policy "Anyone can read active poll options"
 drop policy if exists "Anyone can read vote counts source rows" on public.votes;
 
 revoke all on public.poll_participants from public, anon, authenticated;
-revoke all on public.votes from anon, authenticated;
-revoke all on public.poll_results from anon, authenticated;
-revoke all on public.poll_options from anon, authenticated;
+revoke all on public.votes from public, anon, authenticated;
+revoke all on public.poll_results from public, anon, authenticated;
+revoke all on public.poll_options from public, anon, authenticated;
 
 grant select on public.poll_options to anon, authenticated;
 grant select on public.poll_participants to service_role;
