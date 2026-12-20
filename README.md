@@ -68,7 +68,7 @@ For an existing Supabase project, run `supabase/migrations/20261221_update_pet_p
 
 ## Manual voting lock
 
-The admin console has a Lock voting / Reopen voting control. The status is saved in `poll_settings`. Participants can read only the open/closed status; only the authenticated admin server endpoint can change it. The database submission function also checks the lock, so direct RPC submissions are rejected while voting is closed.
+The admin console has a Lock voting / Reopen voting control. The status is saved in `poll_settings`. The `Lock voting` control stops new votes and also prevents previously submitted voters from editing their choices until voting is reopened. Participants can read only the open/closed status; only the authenticated admin server endpoint can change it. The database submission function also checks the lock, so direct RPC submissions are rejected while voting is closed.
 
 For an existing Supabase project, run `supabase/migrations/20261221_manual_voting_lock.sql` once in the SQL Editor. New installations get the setting from `supabase/schema.sql`. Voting defaults to open.
 
