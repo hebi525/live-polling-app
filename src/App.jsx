@@ -316,7 +316,7 @@ export default function App() {
             </div>}
         {!isAdminEmail && votingOpen === false && <div className="voting-closed-message" role="status"><strong>Voting is closed.</strong><span>Thank you for your interest in the CoDev Pet Photo Contest.</span></div>}
         {!isAdminEmail && votingOpen === null && <div className="voting-closed-message" role="alert"><strong>Voting is temporarily unavailable.</strong><span>Please try again later or contact the contest organizer.</span></div>}
-        <form className="simple-form" onSubmit={handleDetailsSubmit}>
+        {(isAdminEmail || votingOpen === true) && <form className="simple-form" onSubmit={handleDetailsSubmit}>
           {!isAdminEmail && <label>Full name<input value={name} onChange={event => setName(event.target.value)} placeholder="Your full name" autoComplete="name" required /></label>}
           <label>Email address<input value={email} onChange={event => handleEmailChange(event.target.value)} placeholder="you@example.com" type="email" autoComplete="email" required /></label>
           {isAdminEmail && <label>Admin password<input value={password} onChange={event => setPassword(event.target.value)} placeholder="Enter admin password" type="password" autoComplete="current-password" required /></label>}
@@ -325,7 +325,7 @@ export default function App() {
             {submitting ? <><LoaderCircle size={17} className="spin" /> Please wait…</> : isAdminEmail ? <>Sign in <ShieldCheck size={17} /></> : <>Continue <ArrowRight size={17} /></>}
           </button>
           {!isAdminEmail && <p className="fine-print">Already responded? Enter the same email address again to replace your previous five selections. Only your latest choices will count.</p>}
-        </form>
+        </form>}
       </section>}
 
       {page === "options" && <section className="step-page">
