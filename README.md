@@ -66,6 +66,12 @@ The seven options are ordered as follows:
 
 For an existing Supabase project, run `supabase/migrations/20261221_update_pet_photo_contest_entries.sql` after the admin-verification migration. It updates only option labels and preserves the existing votes and voter-verification records.
 
+## Manual voting lock
+
+The admin console has a Lock voting / Reopen voting control. The status is saved in `poll_settings`. Participants can read only the open/closed status; only the authenticated admin server endpoint can change it. The database submission function also checks the lock, so direct RPC submissions are rejected while voting is closed.
+
+For an existing Supabase project, run `supabase/migrations/20261221_manual_voting_lock.sql` once in the SQL Editor. New installations get the setting from `supabase/schema.sql`. Voting defaults to open.
+
 ## Voting rules and security notes
 
 - Exactly five distinct active options are required by both the browser and database.
