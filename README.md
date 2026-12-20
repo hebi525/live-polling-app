@@ -47,6 +47,19 @@ This migration:
 
 For a fresh project, run `supabase/schema.sql` instead of the migration.
 
+## CoDev Pet Photo Contest entries
+
+The seven options are ordered as follows:
+1. Makati — Jeffrey Garcia — Hepy and Yuna
+2. Cebu — AJ Estrada — Star
+3. Bacolod — Petty Mae Roldan — Oreo
+4. Cebu — Richie Lubon — Goldin
+5. Makati — Jona Locsin — Kisses and Keesha
+6. Cebu — Geaf Fernandez — Ringgai
+7. Cebu — Ivy Briones — Puchin
+
+For an existing Supabase project, run `supabase/migrations/20261221_update_pet_photo_contest_entries.sql` after the admin-verification migration. It updates only option labels and preserves the existing votes and voter-verification records.
+
 ## Voting rules and security notes
 
 - Exactly five distinct active options are required by both the browser and database.
