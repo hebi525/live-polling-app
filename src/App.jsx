@@ -16,6 +16,7 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [adminTab, setAdminTab] = useState("results");
+  const [resultSort, setResultSort] = useState("highest");
   const [adminResults, setAdminResults] = useState([]);
   const [voters, setVoters] = useState([]);
   const [verifiedCount, setVerifiedCount] = useState(0);
@@ -25,6 +26,15 @@ export default function App() {
 
   const isAdminEmail = email.trim().toLowerCase() === ADMIN_EMAIL;
   const selectedCount = selected.length;
+  const sortedAdminResults = [...adminResults].sort((a, b) => {
+    const difference = Number(b.vote_count || 0) - Number(a.vote_count || 0);
+    return resultSort === "lowest"
+      ? -difference || Number(a.position) - Number(b.position)
+      : difference || Number(a.position) - Number(b.position);
+  });
+  const visibleAdminResults = resultSort === "top5"
+    ? sortedAdminResults.slice(0, 5)
+    : sortedAdminResults;
 
   useEffect(() => {
     let active = true;
@@ -293,7 +303,16 @@ export default function App() {
         {adminError && <p className="error-message">{adminError}</p>}
         {adminTab === "results" && <div className="admin-panel">
           <div className="admin-summary"><strong>{verifiedCount}</strong><span>verified {verifiedCount === 1 ? "voter" : "voters"} included in results</span></div>
-          {adminResults.map(item => <div className="result-item" key={item.option_id}>
+          <div className="results-toolbar">
+            <span className="results-toolbar-label">Sort entries</span>
+            <div className="results-sort-control" role="group" aria-label="Sort poll results">
+              <button type="button" className={resultSort === "highest" ? "active" : ""} aria-pressed={resultSort === "highest"} onClick={() => setResultSort("highest")}>Highest first</button>
+              <button type="button" className={resultSort === "lowest" ? "active" : ""} aria-pressed={resultSort === "lowest"} onClick={() => setResultSort("lowest")}>Lowest first</button>
+              <button type="button" className={resultSort === "top5" ? "active" : ""} aria-pressed={resultSort === "top5"} onClick={() => setResultSort("top5")}>Top 5</button>
+            </div>
+            {resultSort === "top5" && <span className="results-sort-note">Showing the five highest-scoring entries.</span>}
+          </div>
+          {visibleAdminResults.map(item => <div className="result-item" key={item.option_id}>
             <div className="result-topline"><span>{item.label}</span><strong>{item.percent}%</strong></div>
             <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.min(item.percent, 100)}%` }} /></div>
             <p className="result-count">{item.vote_count} {item.vote_count === 1 ? "vote" : "votes"}</p>
