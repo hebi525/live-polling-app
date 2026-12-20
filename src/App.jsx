@@ -229,15 +229,20 @@ export default function App() {
 
   return <main className="app-shell">
     <header className="site-header">
-      <div className="brand"><span className="brand-mark"><Vote size={17} /></span><span>LIVE POLL</span></div>
+      <div className="brand"><span className="brand-mark"><Vote size={17} /></span><span>CODEV PET PHOTO CONTEST</span></div>
       {page === "admin" && <button className="header-link" onClick={logoutAdmin}><LogOut size={15} /> Sign out</button>}
     </header>
 
     <div className="main-content">
       {page === "details" && <section className="step-page narrow">
-        <p className="eyebrow">{isAdminEmail ? "ADMIN ACCESS" : "PARTICIPANT DETAILS"}</p>
-        <h1>{isAdminEmail ? "Admin sign in" : "Before you vote"}</h1>
-        <p className="intro">{isAdminEmail ? "Enter the admin password to access voter verification and poll results." : "Please enter your details to continue to the poll."}</p>
+        <p className="eyebrow">{isAdminEmail ? "ADMIN ACCESS" : "DECEMBER 20–23, 2026"}</p>
+        <h1>{isAdminEmail ? "Admin sign in" : <>Welcome to <span className="contest-title">CoDev Pet Photo Contest</span></>}</h1>
+        {isAdminEmail
+          ? <p className="intro">Enter the admin password to access voter verification and poll results.</p>
+          : <div className="contest-copy">
+              <h2>Who has the best Christmas outfit?</h2>
+              <p>Vote for your top 5 favorite Christmas pet photos and costumes!</p>
+            </div>}
         <form className="simple-form" onSubmit={handleDetailsSubmit}>
           {!isAdminEmail && <label>Full name<input value={name} onChange={event => setName(event.target.value)} placeholder="Your full name" autoComplete="name" required /></label>}
           <label>Email address<input value={email} onChange={event => handleEmailChange(event.target.value)} placeholder="you@example.com" type="email" autoComplete="email" required /></label>
@@ -253,10 +258,10 @@ export default function App() {
       {page === "options" && <section className="step-page">
         <button className="back-button" onClick={goBackToDetails}><ArrowLeft size={16} /> Back</button>
         <p className="eyebrow">YOUR RESPONSE</p>
-        <div className="heading-row"><div><h1>Select your options</h1><p className="intro">Choose exactly five options. Submitting again with this email will replace your previous choices.</p></div><span className="selection-count">{selectedCount} / {REQUIRED}</span></div>
+        <div className="heading-row"><div><h1>Choose your top 5</h1><p className="intro">Pick the five Christmas pet photos and costumes you like best. You can update your choices later using the same email address.</p></div><span className="selection-count">{selectedCount} / {REQUIRED}</span></div>
         <div className="option-list">
           {options.map((option, index) => <button type="button" key={option.id} className={`option-row ${selected.includes(option.id) ? "is-selected" : ""}`} onClick={() => toggleOption(option.id)}>
-            <span className="option-index">{String(index + 1).padStart(2, "0")}</span>
+            <span className="option-index">Entry {index + 1}</span>
             <span className="option-name">{option.label}</span>
             <span className="option-check">{selected.includes(option.id) && <Check size={16} />}</span>
           </button>)}
@@ -315,13 +320,13 @@ export default function App() {
         </div>}
       </section>}
     </div>
-    <footer className="footer">LIVE POLL</footer>
+    <footer className="footer">CODEV PET PHOTO CONTEST · DEC 20–23, 2026</footer>
   </main>;
 }
 
 function SetupScreen() {
   return <main className="setup-shell"><section className="setup-card">
-    <div className="brand"><span className="brand-mark"><Vote size={17} /></span><span>LIVE POLL</span></div>
+    <div className="brand"><span className="brand-mark"><Vote size={17} /></span><span>CODEV PET PHOTO CONTEST</span></div>
     <p className="eyebrow">SETUP REQUIRED</p><h1>Connect your poll database</h1>
     <p className="intro">Add your Supabase project URL and publishable key to the Vercel environment variables, then redeploy.</p>
   </section></main>;
