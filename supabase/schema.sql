@@ -9,6 +9,16 @@ create table if not exists public.poll_options (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.poll_settings (
+  id smallint primary key default 1 check (id = 1),
+  voting_open boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.poll_settings (id, voting_open)
+values (1, true)
+on conflict (id) do nothing;
+
 create table if not exists public.poll_participants (
   id uuid primary key default gen_random_uuid(),
   full_name text not null,
@@ -73,7 +83,16 @@ declare
   normalized_email text;
   distinct_count integer;
   valid_count integer;
+  v_voting_open boolean;
 begin
+  select voting_open into v_voting_open
+  from public.poll_settings
+  where id = 1;
+
+  if coalesce(v_voting_open, false) = false then
+    raise exception 'Voting is currently closed.';
+  end if;
+
   if length(trim(coalesce(voter_name, ''))) < 1 then
     raise exception 'Please enter your name.';
   end if;
@@ -121,6 +140,7 @@ end;
 $$;
 
 alter table public.poll_options enable row level security;
+alter table public.poll_settings enable row level security;
 alter table public.poll_participants enable row level security;
 alter table public.votes enable row level security;
 
@@ -129,19 +149,27 @@ create policy "Anyone can read active poll options"
   on public.poll_options for select to anon, authenticated
   using (is_active = true);
 
+drop policy if exists "Anyone can read voting status" on public.poll_settings;
+create policy "Anyone can read voting status"
+  on public.poll_settings for select to anon, authenticated
+  using (id = 1);
+
 -- Public users can submit only through the validated security-definer function.
 -- They cannot read voter identities, individual vote rows, or aggregate results.
 drop policy if exists "Anyone can read vote counts source rows" on public.votes;
 
+revoke all on public.poll_settings from public, anon, authenticated;
 revoke all on public.poll_participants from public, anon, authenticated;
 revoke all on public.votes from public, anon, authenticated;
 revoke all on public.poll_results from public, anon, authenticated;
 revoke all on public.poll_options from public, anon, authenticated;
 
 grant select on public.poll_options to anon, authenticated;
+grant select on public.poll_settings to anon, authenticated;
 grant select on public.poll_participants to service_role;
 grant update, delete on public.poll_participants to service_role;
 grant select, delete on public.votes to service_role;
+grant all on public.poll_settings to service_role;
 grant select on public.poll_options to service_role;
 grant select on public.poll_results to service_role;
 
