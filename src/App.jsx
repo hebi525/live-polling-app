@@ -1,70 +1,137 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, LoaderCircle, RefreshCw, Vote } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, Vote } from "lucide-react";
 import { isConfigured, supabase } from "./supabase";
 
 const REQUIRED = 5;
-const RESULTS_PATH = "/results";
+const ADMIN_EMAIL = "geaferedf@codev.com";
 
 export default function App() {
-  const [page, setPage] = useState(window.location.pathname === RESULTS_PATH ? "results" : "details");
+  const [page, setPage] = useState("details");
   const [options, setOptions] = useState([]);
-  const [results, setResults] = useState([]);
-  const [voterCount, setVoterCount] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [selected, setSelected] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [adminTab, setAdminTab] = useState("results");
+  const [adminResults, setAdminResults] = useState([]);
+  const [voters, setVoters] = useState([]);
+  const [verifiedCount, setVerifiedCount] = useState(0);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminError, setAdminError] = useState("");
+  const [rowBusy, setRowBusy] = useState("");
 
-  const loadPoll = useCallback(async () => {
-    if (!supabase) { setLoading(false); return; }
-    const [{ data: optionData, error: optionError }, { data: resultData, error: resultError }, { data: voteData, error: voteError }] = await Promise.all([
-      supabase.from("poll_options").select("id,label,position").eq("is_active", true).order("position"),
-      supabase.from("poll_results").select("option_id,label,position,vote_count").order("position"),
-      supabase.from("votes").select("participant_id")
-    ]);
-    if (optionError || resultError || voteError) {
-      setError(optionError?.message || resultError?.message || voteError?.message || "Could not load poll data.");
-    } else {
-      setOptions(optionData || []);
-      setResults(resultData || []);
-      setVoterCount(new Set((voteData || []).map(v => v.participant_id)).size);
+  const isAdminEmail = email.trim().toLowerCase() === ADMIN_EMAIL;
+  const selectedCount = selected.length;
+
+  useEffect(() => {
+    let active = true;
+    async function initialize() {
+      if (!isConfigured) {
+        if (active) setLoading(false);
+        return;
+      }
+      const { data, error: optionError } = await supabase
+        .from("poll_options")
+        .select("id,label,position")
+        .eq("is_active", true)
+        .order("position");
+      if (!active) return;
+      if (optionError) setError(optionError.message);
+      else setOptions(data || []);
+      setLoading(false);
+
+      try {
+        const response = await fetch("/api/admin/session", { credentials: "same-origin" });
+        if (active && response.ok) setPage("admin");
+      } catch {
+        // The public voting flow remains available when the admin session check is unavailable.
+      }
     }
-    setLoading(false);
+    initialize();
+    return () => { active = false; };
+  }, []);
+
+  const loadAdminData = useCallback(async () => {
+    setAdminLoading(true);
+    setAdminError("");
+    try {
+      const [resultsResponse, votersResponse] = await Promise.all([
+        fetch("/api/admin/results", { credentials: "same-origin", cache: "no-store" }),
+        fetch("/api/admin/voters", { credentials: "same-origin", cache: "no-store" })
+      ]);
+      if (resultsResponse.status === 401 || votersResponse.status === 401) {
+        setPage("details");
+        setAdminError("Your admin session has expired. Please sign in again.");
+        return;
+      }
+      const resultsData = await resultsResponse.json();
+      const votersData = await votersResponse.json();
+      if (!resultsResponse.ok) throw new Error(resultsData.error || "Could not load poll results.");
+      if (!votersResponse.ok) throw new Error(votersData.error || "Could not load voters.");
+      setAdminResults(resultsData.results || []);
+      setVerifiedCount(resultsData.verifiedVoters || 0);
+      setVoters(votersData.voters || []);
+    } catch (loadError) {
+      setAdminError(loadError.message || "Could not load admin data.");
+    } finally {
+      setAdminLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    loadPoll();
-    if (!supabase) return;
-    const channel = supabase.channel("live-poll-results")
-      .on("postgres_changes", { event: "*", schema: "public", table: "votes" }, () => loadPoll())
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [loadPoll]);
+    if (page !== "admin") return;
+    loadAdminData();
+    const interval = window.setInterval(loadAdminData, 15000);
+    return () => window.clearInterval(interval);
+  }, [page, loadAdminData]);
 
-  useEffect(() => {
-    const handlePopState = () => {
-      setPage(window.location.pathname === RESULTS_PATH ? "results" : "details");
-      setError("");
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+  function goBackToDetails() {
+    setError("");
+    setPassword("");
+    setPage("details");
+  }
 
-  function navigate(nextPage) {
-    const path = nextPage === "results" ? RESULTS_PATH : "/";
-    if (window.location.pathname !== path) window.history.pushState({}, "", path);
-    setPage(nextPage);
+  function handleEmailChange(value) {
+    setEmail(value);
+    setPassword("");
     setError("");
   }
 
-  const selectedCount = selected.length;
-  const orderedResults = useMemo(() => [...results].sort((a, b) => Number(b.vote_count) - Number(a.vote_count) || a.position - b.position), [results]);
-
-  function continueToOptions(event) {
+  async function handleDetailsSubmit(event) {
     event.preventDefault();
     setError("");
+    if (isAdminEmail) {
+      if (!password) {
+        setError("Please enter the admin password.");
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const response = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ email: email.trim(), password })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setError(data.error || "Haha! Nice try!");
+          return;
+        }
+        setPassword("");
+        setAdminTab("results");
+        setPage("admin");
+      } catch {
+        setError("Unable to sign in right now. Please try again.");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+    setSelected([]);
     setPage("options");
   }
 
@@ -82,21 +149,79 @@ export default function App() {
       return;
     }
     setSubmitting(true);
-    const { error: submitError } = await supabase.rpc("submit_poll_vote", {
-      voter_name: name.trim(),
-      voter_email: email.trim().toLowerCase(),
-      selected_option_ids: selected
-    });
-    setSubmitting(false);
-    if (submitError) {
-      const message = submitError.message || "Your vote could not be submitted.";
-      setError(message.toLowerCase().includes("already submitted") || message.toLowerCase().includes("duplicate")
-        ? "This email address has already submitted a vote."
-        : message);
-      return;
+    try {
+      const { error: submitError } = await supabase.rpc("submit_poll_vote", {
+        voter_name: name.trim(),
+        voter_email: email.trim().toLowerCase(),
+        selected_option_ids: selected
+      });
+      if (submitError) {
+        setError(submitError.message || "Your response could not be saved.");
+        return;
+      }
+      setSelected([]);
+      setPage("thankyou");
+    } catch {
+      setError("Your response could not be saved. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-    await loadPoll();
-    navigate("results");
+  }
+
+  async function updateVerification(voter, isVerified) {
+    setRowBusy(voter.id);
+    setAdminError("");
+    try {
+      const response = await fetch("/api/admin/voters", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ id: voter.id, is_verified: isVerified })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update voter status.");
+      await loadAdminData();
+    } catch (updateError) {
+      setAdminError(updateError.message || "Could not update voter status.");
+    } finally {
+      setRowBusy("");
+    }
+  }
+
+  async function removeVoter(voter) {
+    const accepted = window.confirm(
+      "Remove " + voter.email + " and all of their selections? This cannot be undone."
+    );
+    if (!accepted) return;
+    setRowBusy(voter.id);
+    setAdminError("");
+    try {
+      const response = await fetch("/api/admin/voters", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ id: voter.id })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not remove voter.");
+      await loadAdminData();
+    } catch (removeError) {
+      setAdminError(removeError.message || "Could not remove voter.");
+    } finally {
+      setRowBusy("");
+    }
+  }
+
+  async function logoutAdmin() {
+    await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" });
+    setName("");
+    setEmail("");
+    setPassword("");
+    setAdminResults([]);
+    setVoters([]);
+    setAdminError("");
+    setError("");
+    setPage("details");
   }
 
   if (!isConfigured) return <SetupScreen />;
@@ -105,29 +230,32 @@ export default function App() {
   return <main className="app-shell">
     <header className="site-header">
       <div className="brand"><span className="brand-mark"><Vote size={17} /></span><span>LIVE POLL</span></div>
-      {page === "results" ? <button className="header-link" onClick={() => navigate("details")}>Participate <ArrowRight size={15} /></button> : <button className="header-link" onClick={() => navigate("results")}>View results <ArrowRight size={15} /></button>}
+      {page === "admin" && <button className="header-link" onClick={logoutAdmin}><LogOut size={15} /> Sign out</button>}
     </header>
 
     <div className="main-content">
       {page === "details" && <section className="step-page narrow">
-        <p className="eyebrow">PARTICIPANT DETAILS</p>
-        <h1>Before you vote</h1>
-        <p className="intro">Please enter your details to continue to the poll.</p>
-        <form className="simple-form" onSubmit={continueToOptions}>
-          <label>Full name<input value={name} onChange={event => setName(event.target.value)} placeholder="Your full name" autoComplete="name" required /></label>
-          <label>Email address<input value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" type="email" autoComplete="email" required /></label>
+        <p className="eyebrow">{isAdminEmail ? "ADMIN ACCESS" : "PARTICIPANT DETAILS"}</p>
+        <h1>{isAdminEmail ? "Admin sign in" : "Before you vote"}</h1>
+        <p className="intro">{isAdminEmail ? "Enter the admin password to access voter verification and poll results." : "Please enter your details to continue to the poll."}</p>
+        <form className="simple-form" onSubmit={handleDetailsSubmit}>
+          {!isAdminEmail && <label>Full name<input value={name} onChange={event => setName(event.target.value)} placeholder="Your full name" autoComplete="name" required /></label>}
+          <label>Email address<input value={email} onChange={event => handleEmailChange(event.target.value)} placeholder="you@example.com" type="email" autoComplete="email" required /></label>
+          {isAdminEmail && <label>Admin password<input value={password} onChange={event => setPassword(event.target.value)} placeholder="Enter admin password" type="password" autoComplete="current-password" required /></label>}
           {error && <p className="error-message">{error}</p>}
-          <button className="primary-button" type="submit">Continue <ArrowRight size={17} /></button>
-          <p className="fine-print">Your details are used to validate your participation. Your email will not appear in public results.</p>
+          <button className="primary-button" type="submit" disabled={submitting}>
+            {submitting ? <><LoaderCircle size={17} className="spin" /> Please wait…</> : isAdminEmail ? <>Sign in <ShieldCheck size={17} /></> : <>Continue <ArrowRight size={17} /></>}
+          </button>
+          {!isAdminEmail && <p className="fine-print">Already responded? Enter the same email address again to replace your previous five selections. Only your latest choices will count.</p>}
         </form>
       </section>}
 
       {page === "options" && <section className="step-page">
-        <button className="back-button" onClick={() => navigate("details")}><ArrowLeft size={16} /> Back</button>
-        <p className="eyebrow">YOUR VOTE</p>
-        <div className="heading-row"><div><h1>Select your options</h1><p className="intro">Choose exactly five options to submit your vote.</p></div><span className="selection-count">{selectedCount} / {REQUIRED}</span></div>
+        <button className="back-button" onClick={goBackToDetails}><ArrowLeft size={16} /> Back</button>
+        <p className="eyebrow">YOUR RESPONSE</p>
+        <div className="heading-row"><div><h1>Select your options</h1><p className="intro">Choose exactly five options. Submitting again with this email will replace your previous choices.</p></div><span className="selection-count">{selectedCount} / {REQUIRED}</span></div>
         <div className="option-list">
-          {options.map((option, index) => <button type="button" key={option.id} className={`option-row ${selected.includes(option.id) ? "is-selected" : ""}`} onClick={() => toggleOption(option.id)}>
+          {options.map((option, index) => <button type="button" key={option.id} className={\`option-row \${selected.includes(option.id) ? "is-selected" : ""}\`} onClick={() => toggleOption(option.id)}>
             <span className="option-index">{String(index + 1).padStart(2, "0")}</span>
             <span className="option-name">{option.label}</span>
             <span className="option-check">{selected.includes(option.id) && <Check size={16} />}</span>
@@ -135,27 +263,56 @@ export default function App() {
         </div>
         {error && <p className="error-message">{error}</p>}
         <button className="primary-button" onClick={submitVote} disabled={submitting || selectedCount !== REQUIRED}>
-          {submitting ? <><LoaderCircle className="spin" size={17} /> Submitting…</> : <>Submit votes <ArrowRight size={17} /></>}
+          {submitting ? <><LoaderCircle className="spin" size={17} /> Submitting…</> : <>Submit response <ArrowRight size={17} /></>}
         </button>
-        <p className="fine-print">You must select exactly five options. Only one submission is allowed per email address.</p>
+        <p className="fine-print">Exactly five different options are required. Your email can be used again to update your response.</p>
       </section>}
 
-      {page === "results" && <section className="step-page results-page">
-        <p className="eyebrow">POLL RESULTS</p>
-        <h1>Current results</h1>
-        <div className="voter-summary"><strong>{voterCount}</strong><span>{voterCount === 1 ? "person has" : "people have"} voted</span><button className="refresh-button" onClick={loadPoll} aria-label="Refresh results"><RefreshCw size={15} /></button></div>
-        <div className="results-list">
-          {orderedResults.map((item, index) => {
-            const count = Number(item.vote_count || 0);
-            const percent = voterCount ? Math.round(count / voterCount * 100) : 0;
-            return <div className="result-item" key={item.option_id}>
-              <div className="result-topline"><span>{item.label}</span><strong>{percent}%</strong></div>
-              <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.min(percent, 100)}%` }} /></div>
-              <p className="result-count">{count} {count === 1 ? "vote" : "votes"}</p>
-            </div>;
-          })}
+      {page === "thankyou" && <section className="step-page narrow thankyou-page">
+        <div className="success-mark"><Check size={25} /></div>
+        <p className="eyebrow">RESPONSE RECEIVED</p>
+        <h1>Thank you for your response!</h1>
+        <p className="intro">Your selections have been saved. You can update your response at any time by submitting five new choices using the same email address.</p>
+        <button className="secondary-button" onClick={goBackToDetails}>Submit an updated response <ArrowRight size={16} /></button>
+      </section>}
+
+      {page === "admin" && <section className="step-page admin-page">
+        <div className="admin-title-row">
+          <div><p className="eyebrow">ADMIN CONSOLE</p><h1>Poll administration</h1><p className="intro">Only verified voters are included in the results below.</p></div>
+          <button className="refresh-button" onClick={loadAdminData} disabled={adminLoading} aria-label="Refresh admin data"><RefreshCw size={16} className={adminLoading ? "spin" : ""} /></button>
         </div>
-        <p className="fine-print results-note">Percentages show the share of participants who selected each option. Results update automatically.</p>
+        <div className="admin-tabs">
+          <button className={adminTab === "results" ? "active" : ""} onClick={() => setAdminTab("results")}>Results</button>
+          <button className={adminTab === "voters" ? "active" : ""} onClick={() => setAdminTab("voters")}>Voter verification <span>{voters.length}</span></button>
+        </div>
+        {adminError && <p className="error-message">{adminError}</p>}
+        {adminTab === "results" && <div className="admin-panel">
+          <div className="admin-summary"><strong>{verifiedCount}</strong><span>verified {verifiedCount === 1 ? "voter" : "voters"} included in results</span></div>
+          {adminResults.map(item => <div className="result-item" key={item.option_id}>
+            <div className="result-topline"><span>{item.label}</span><strong>{item.percent}%</strong></div>
+            <div className="progress-track"><div className="progress-fill" style={{ width: \`\${Math.min(item.percent, 100)}%\` }} /></div>
+            <p className="result-count">{item.vote_count} {item.vote_count === 1 ? "vote" : "votes"}</p>
+          </div>)}
+          <p className="fine-print admin-note">Results recalculate automatically after verification changes or removals. This screen refreshes every 15 seconds.</p>
+        </div>}
+        {adminTab === "voters" && <div className="voter-list">
+          <div className="voter-list-heading"><strong>{voters.length} submitted {voters.length === 1 ? "response" : "responses"}</strong><span>Verify legitimate voters; remove fake entries.</span></div>
+          {voters.length === 0 && <p className="empty-state">No responses have been submitted yet.</p>}
+          {voters.map(voter => <article className="voter-row" key={voter.id}>
+            <div className="voter-details">
+              <div className="voter-name">{voter.full_name || "No name provided"} <span className={voter.is_verified ? "status verified" : "status pending"}>{voter.is_verified ? "Verified" : "Pending"}</span></div>
+              <div className="voter-email">{voter.email}</div>
+              <div className="voter-choices">{(voter.options || []).join(" · ") || "No selections recorded"}</div>
+              <div className="voter-date">Submitted {voter.created_at ? new Date(voter.created_at).toLocaleString() : ""}</div>
+            </div>
+            <div className="voter-actions">
+              <button className={voter.is_verified ? "small-button subtle" : "small-button"} onClick={() => updateVerification(voter, !voter.is_verified)} disabled={rowBusy === voter.id}>
+                {rowBusy === voter.id ? <LoaderCircle size={14} className="spin" /> : voter.is_verified ? "Unverify" : "Verify"}
+              </button>
+              <button className="icon-danger" onClick={() => removeVoter(voter)} disabled={rowBusy === voter.id} aria-label={"Remove " + voter.email}><Trash2 size={15} /></button>
+            </div>
+          </article>)}
+        </div>}
       </section>}
     </div>
     <footer className="footer">LIVE POLL</footer>
