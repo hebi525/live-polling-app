@@ -29,7 +29,7 @@ Keep the existing public frontend variables:
 
 Add these server-only variables (do not prefix them with `VITE_`):
 - `SUPABASE_SERVICE_ROLE_KEY` — Supabase service-role/secret key. This is used only by Vercel server functions and must never be exposed to the browser.
-- `ADMIN_PASSWORD` — set to `1234` temporarily, as requested.
+- `ADMIN_PASSWORD` — the temporary admin password, stored only in Vercel.
 - `ADMIN_SESSION_SECRET` — a strong random secret, separate from the admin password.
 
 The admin email is fixed in the application as `geaferedf@codev.com`.
@@ -54,4 +54,4 @@ For a fresh project, run `supabase/schema.sql` instead of the migration.
 - Public users can read active option labels and submit through the validation function, but cannot read vote rows, results, or voter identity records.
 - Removing a voter deletes that participant and their votes. This action cannot be undone.
 - Verification changes update the results automatically; the admin dashboard also refreshes every 15 seconds.
-- The temporary password `1234` is weak. Change it before using the site publicly, and rotate the session secret if it may have been exposed.
+- The temporary password is intentionally temporary and should be changed before using the site publicly. Change it before using the site publicly, and rotate the session secret if it may have been exposed.
