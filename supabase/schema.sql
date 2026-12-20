@@ -105,8 +105,7 @@ begin
   -- The existing verification status is preserved on an edit.
   insert into public.poll_participants(full_name, email)
   values (trim(voter_name), normalized_email)
-  on conflict ((lower(email))
-  ) do update
+  on conflict ((lower(email))) do update
     set full_name = excluded.full_name
   returning id into v_participant_id;
 
