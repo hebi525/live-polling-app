@@ -28,7 +28,7 @@ Vercel serves the same single-page application for both URLs through `vercel.jso
 - A unique index on `lower(email)` prevents duplicate submissions across email casing.
 - Participant names and email addresses are not publicly readable.
 - Results refresh through Supabase Realtime when vote rows are inserted.
-- Percentages show each option's share of all selections. With five choices per participant, the option percentages sum to 100%.
+- Percentages show the share of participants who selected each option. Because each participant selects five options, percentages across all options may add up to more than 100%.
 
 ## Database update note
 
