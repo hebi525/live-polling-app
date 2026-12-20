@@ -3,12 +3,14 @@ import { ArrowLeft, ArrowRight, Check, LoaderCircle, RefreshCw, Vote } from "luc
 import { isConfigured, supabase } from "./supabase";
 
 const REQUIRED = 5;
+const RESULTS_PATH = "/results";
 
 export default function App() {
-  const [page, setPage] = useState("details");
+  const [page, setPage] = useState(window.location.pathname === RESULTS_PATH ? "results" : "details");
   const [options, setOptions] = useState([]);
   const [results, setResults] = useState([]);
   const [voterCount, setVoterCount] = useState(0);
+  const [totalSelections, setTotalSelections] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [selected, setSelected] = useState([]);
@@ -29,6 +31,7 @@ export default function App() {
       setOptions(optionData || []);
       setResults(resultData || []);
       setVoterCount(new Set((voteData || []).map(v => v.participant_id)).size);
+      setTotalSelections((voteData || []).length);
     }
     setLoading(false);
   }, []);
@@ -41,6 +44,22 @@ export default function App() {
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [loadPoll]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setPage(window.location.pathname === RESULTS_PATH ? "results" : "details");
+      setError("");
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  function navigate(nextPage) {
+    const path = nextPage === "results" ? RESULTS_PATH : "/";
+    if (window.location.pathname !== path) window.history.pushState({}, "", path);
+    setPage(nextPage);
+    setError("");
+  }
 
   const selectedCount = selected.length;
   const orderedResults = useMemo(() => [...results].sort((a, b) => Number(b.vote_count) - Number(a.vote_count) || a.position - b.position), [results]);
@@ -79,7 +98,7 @@ export default function App() {
       return;
     }
     await loadPoll();
-    setPage("results");
+    navigate("results");
   }
 
   if (!isConfigured) return <SetupScreen />;
@@ -88,7 +107,7 @@ export default function App() {
   return <main className="app-shell">
     <header className="site-header">
       <div className="brand"><span className="brand-mark"><Vote size={17} /></span><span>LIVE POLL</span></div>
-      <span className="live-indicator"><i /> LIVE</span>
+      {page === "results" ? <button className="header-link" onClick={() => navigate("details")}>Participate <ArrowRight size={15} /></button> : <button className="header-link" onClick={() => navigate("results")}>View results <ArrowRight size={15} /></button>}
     </header>
 
     <div className="main-content">
@@ -106,7 +125,7 @@ export default function App() {
       </section>}
 
       {page === "options" && <section className="step-page">
-        <button className="back-button" onClick={() => { setError(""); setPage("details"); }}><ArrowLeft size={16} /> Back</button>
+        <button className="back-button" onClick={() => navigate("details")}><ArrowLeft size={16} /> Back</button>
         <p className="eyebrow">YOUR VOTE</p>
         <div className="heading-row"><div><h1>Select your options</h1><p className="intro">Choose exactly five options to submit your vote.</p></div><span className="selection-count">{selectedCount} / {REQUIRED}</span></div>
         <div className="option-list">
@@ -130,7 +149,7 @@ export default function App() {
         <div className="results-list">
           {orderedResults.map((item, index) => {
             const count = Number(item.vote_count || 0);
-            const percent = voterCount ? Math.round(count / voterCount * 100) : 0;
+            const percent = totalSelections ? Math.round(count / totalSelections * 100) : 0;
             return <div className="result-item" key={item.option_id}>
               <div className="result-topline"><span>{item.label}</span><strong>{percent}%</strong></div>
               <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.min(percent, 100)}%` }} /></div>
@@ -138,7 +157,7 @@ export default function App() {
             </div>;
           })}
         </div>
-        <p className="fine-print results-note">Percentages show the share of participants who selected each option. Results update automatically.</p>
+        <p className="fine-print results-note">Percentages show each option's share of all selections. Results update automatically.</p>
       </section>}
     </div>
     <footer className="footer">LIVE POLL</footer>
