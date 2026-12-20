@@ -239,7 +239,7 @@ export default function App() {
 
   return <main className="app-shell">
     <header className="site-header">
-      <div className="brand brand-logo"><img src="/codev-logo.webp" alt="CoDev" /></div>
+      <div className="brand brand-logo"><img src="/codev-logo.avif" alt="CoDev" /></div>
       {page === "admin" && <button className="header-link" onClick={logoutAdmin}><LogOut size={15} /> Sign out</button>}
     </header>
 
